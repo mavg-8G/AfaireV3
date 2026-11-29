@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import dotenv from "dotenv";
-import webpush from "web-push";
+import { webpush } from "../src/lib/web-push.mjs";
 const command = resolve("scripts/setup-push.mjs");
 function fixture(content: string, check: (path: string) => void) {
   const directory = mkdtempSync(join(tmpdir(), "afaire-push-test-")); const path = join(directory, ".env");

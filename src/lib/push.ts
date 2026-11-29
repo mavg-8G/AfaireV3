@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import { webpush } from "./web-push.mjs";
 import { prisma } from "./prisma";
 import { dueNotices, type PushNotice } from "./notifications";
 import { addMinutesUtc, calendarDayBounds, dateOnly, ymdInZone } from "./time";

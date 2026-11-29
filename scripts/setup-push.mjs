@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, openSync, closeSync, renameSync, unlinkSyn
 import { resolve } from "node:path";
 import { createECDH, randomUUID } from "node:crypto";
 import dotenv from "dotenv";
-import webpush from "web-push";
+import { webpush } from "../src/lib/web-push.mjs";
 
 // Run once against the shared .env, before starting web and worker. Never rotate an existing pair.
 export function setupPush(args = process.argv.slice(2)) {
