@@ -57,6 +57,12 @@ Abre http://127.0.0.1:3000. Los avisos reales requieren claves VAPID en `.env`, 
 
 ## Verificación automatizada
 
+Cuando `.github/dependabot.yml` llega a la rama predeterminada, Dependabot abre PR semanales para npm, GitHub Actions y la imagen base del `Dockerfile`. Agrupa las actualizaciones menores y los parches de npm por familia. Los cambios de versión mayor se revisan por separado. La fusión es manual.
+
+En cada PR a `main`, el workflow `Verify and publish Docker images` ejecuta el job `checks`. Este instala desde el lockfile, audita las dependencias de producción, aplica las migraciones en PostgreSQL de prueba y ejecuta tipos, lint, pruebas unitarias, de integración, HTTP y de scripts, además de compilar y probar las imágenes Docker.
+
+Para que GitHub bloquee la fusión si falla alguna comprobación, configura la protección de `main` en **Settings → Branches**. Exige un PR y marca `checks` como obligatorio, con la rama del PR al día. GitHub permite elegir el check tras su primera ejecución. [Protección de ramas en GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+
 ```sh
 npm test
 npm run test:integration

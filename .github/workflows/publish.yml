@@ -43,8 +43,9 @@ jobs:
           node scripts/verify-container-runtime.mjs .next/standalone
       - name: Verify production HTTP and shell syntax
         run: |
-          for script in scripts/*.sh; do sh -n "$script"; done
+          for script in scripts/*.sh ops/*.sh; do sh -n "$script"; done
           sh tests/update-script.test.sh
+          sh tests/update-standalone.test.sh
           npm start > /tmp/afaire.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
