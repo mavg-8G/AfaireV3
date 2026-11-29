@@ -37,7 +37,9 @@ function installRuntime(directory: string) {
 async function bundle(entry: string, directory: string, stopWorker = false) {
   const result = await build({ entryPoints: [path.join(root, entry)], outfile: path.join(directory, "entry.cjs"), platform: "node", format: "cjs", bundle: true, minify: true, external: runtimePackages, metafile: true, banner: stopWorker ? { js: "setTimeout(() => process.emit('SIGTERM'), 1000);" } : undefined });
   for (const output of Object.values(result.metafile!.outputs)) for (const dependency of output.imports) {
-    assert.ok(runtimePackages.some(name => dependency.path === name || dependency.path.startsWith(name + "/")) || optionalPackages.has(dependency.path) || builtins.has(dependency.path.replace(/^node:/, "")), `Unexpected runtime dependency: ${dependency.path}`);
+    // proxy-agent-negotiate loads kerberos only for opt-in SPNEGO authentication.
+    const optionalKerberos = dependency.path === "kerberos" && dependency.kind === "dynamic-import";
+    assert.ok(runtimePackages.some(name => dependency.path === name || dependency.path.startsWith(name + "/")) || optionalPackages.has(dependency.path) || optionalKerberos || builtins.has(dependency.path.replace(/^node:/, "")), `Unexpected runtime dependency: ${dependency.path}`);
   }
 }
 
