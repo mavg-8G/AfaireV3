@@ -119,6 +119,41 @@ try {
   check("Versión offline desactualizada produce conflicto", () => assert.equal(staleOffline.status, 409));
   const otherOwnerOffline = await sendOffline(offlineChange, cookieHeader(authB.jar));
   check("Otro propietario no puede aplicar la cola", () => assert.equal(otherOwnerOffline.status, 403));
+  const inboxCategory = await prisma.categoryBudget.create({ data: { userId: ids[0], name: "Prueba de filtros", weeklyMinutes: 60 } });
+  const today = ymdInZone(new Date(), "America/Guayaquil");
+  await prisma.task.createMany({ data: [
+    { userId: ids[0], title: "Revisar 50% del informe", categoryId: inboxCategory.id, dueDate: dateOnly(today) },
+    { userId: ids[0], title: "Revisar 50 páginas", categoryId: inboxCategory.id, dueDate: dateOnly(today) },
+    { userId: ids[0], title: "Informe completado de prueba", status: "DONE" },
+  ] });
+  const fetchPage = async (path: string) => {
+    const response = await fetch(new URL(path, base), { headers: { cookie: cookieHeader(authA.jar) } });
+    assert.equal(response.status, 200);
+    return response.text();
+  };
+  const filters = new URLSearchParams({ q: "revisar 50%", category: inboxCategory.id, status: "inbox", due: "week" });
+  const [filteredInbox, doneInbox, defaultInbox] = await Promise.all([
+    fetchPage(`/inbox?${filters}`), fetchPage("/inbox?status=done"), fetchPage("/inbox"),
+  ]);
+  check("Bandeja combina búsqueda literal, categoría, estado y vencimiento", () => {
+    assert.match(filteredInbox, /Revisar 50% del informe/);
+    assert.doesNotMatch(filteredInbox, /Revisar 50 páginas/);
+  });
+  check("Bandeja separa las tareas completadas de las pendientes", () => {
+    assert.match(doneInbox, /Informe completado de prueba/);
+    assert.doesNotMatch(defaultInbox, /Informe completado de prueba/);
+  });
+  const habit = await prisma.habit.create({ data: {
+    userId: ids[0], title: "Lectura de prueba", daysOfWeek: [1], durationMinutes: 20, minimumVersion: "Leer una página",
+    occurrences: { create: { date: dateOnly(today), status: "DONE", minimal: true } },
+  } });
+  const [habitHistory, habitReview] = await Promise.all([fetchPage(`/habits/history?habit=${habit.id}`), fetchPage("/review")]);
+  check("Historial permite corregir una sesión mínima y la revisión la distingue", () => {
+    assert.match(habitHistory, /Lectura de prueba/);
+    assert.match(habitHistory, /Corregir sesión/);
+    assert.match(habitHistory, /Sesión mínima/);
+    assert.match(habitReview, /Sesiones completas: 0 · mínimas: 1/);
+  });
   for (const path of ["/", "/habits", "/review", "/settings", "/week", "/check-in"]) {
     const page = await fetch(new URL(path, base), { headers: { cookie: cookieHeader(authA.jar) } });
     check("Página autenticada disponible: " + path, () => assert.equal(page.status, 200));
@@ -200,7 +235,10 @@ try {
   console.log(`${checks} comprobaciones HTTP correctas.`);
 } finally {
   await prisma.authAuditEvent.deleteMany({ where: { OR: [{ accountRef: { in: auditRefs } }, { requestId: { in: auditRequests } }] } });
-  if (ids.length) await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  if (ids.length) {
+    await prisma.habitOccurrence.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  }
   await prisma.$disconnect();
 }
 }

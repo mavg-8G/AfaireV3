@@ -5,6 +5,7 @@ import { clearPendingHabitBlocks } from "@/lib/weekly-habits";
 import { assertCategory } from "@/lib/task-preview";
 import { requireUser } from "@/lib/dal";
 import { withUserLock, actionError, DomainError } from "@/lib/transaction";
+import { saveHabitSession } from "@/lib/habit-history";
 
 function parse(formData: FormData) {
   const result = HabitFormSchema.safeParse({ ...Object.fromEntries(formData), daysOfWeek: formData.getAll("daysOfWeek"), required: formData.get("required") === "on" });
@@ -53,5 +54,17 @@ export async function deleteHabit(id: string) {
       await tx.habitOccurrence.updateMany({ where: { id: { in: events.flatMap(e => e.occurrenceId ? [e.occurrenceId] : []) }, userId: user.id }, data: { status: "SKIPPED" } });
       await tx.habit.update({ where: { id }, data: { active: false, archived: true } });
     }); revalidatePath("/habits"); revalidatePath("/"); revalidatePath("/week"); return { ok: true };
+  } catch (error) { return actionError(error); }
+}
+
+export async function saveHabitHistory(habitId: string, day: string, version: string, formData: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  try {
+    await withUserLock(user.id, async tx => {
+      const { timezone } = await tx.user.findUniqueOrThrow({ where: { id: user.id }, select: { timezone: true } });
+      await saveHabitSession(tx, user.id, timezone, habitId, day, version, formData);
+    });
+    for (const path of ["/habits/history", "/habits", "/review", "/", "/week", "/check-in"]) revalidatePath(path);
+    return { ok: true };
   } catch (error) { return actionError(error); }
 }

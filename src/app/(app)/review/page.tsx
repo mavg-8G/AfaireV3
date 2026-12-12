@@ -23,7 +23,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
     prisma.event.findMany({ where: { userId: user.id, startsAt: { gte: bounds.start, lt: bounds.end } }, orderBy: { startsAt: "asc" } }),
     prisma.event.findMany({ where: { userId: user.id, startsAt: { gte: previous.start, lt: previous.end } }, select: { status: true, startsAt: true, endsAt: true, taskId: true, habitId: true, actualMinutes: true, minimal: true } }),
     prisma.habit.findMany({ where: { userId: user.id, archived: false }, orderBy: { createdAt: "asc" } }),
-    prisma.habitOccurrence.findMany({ where: { userId: user.id, status: "DONE" }, select: { habitId: true, date: true } }),
+    prisma.habitOccurrence.findMany({ where: { userId: user.id, status: "DONE", date: { lte: dateOnly(today) } }, select: { habitId: true, date: true, minimal: true, event: { select: { minimal: true } } } }),
     prisma.dayPlan.findMany({ where: { userId: user.id, date: { gte: dateOnly(start), lte: dateOnly(end) } } }),
     prisma.dayCheckIn.findMany({ where: { userId: user.id, date: { gte: dateOnly(start), lte: dateOnly(end) } }, orderBy: { date: "asc" } }),
   ]);
@@ -41,9 +41,16 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const missing = plans.reduce((sum, plan) => sum + plan.skipped.length, 0);
   const lastDay = end < today ? end : today;
   const rows = start > today ? [] : habits.map(habit => {
-    const doneDays = new Set(completed.filter(value => value.habitId === habit.id).map(value => value.date.toISOString().slice(0, 10))); const created = ymdInZone(habit.createdAt, user.timezone); const weekly = habit.frequencyMode === "WEEKLY";
-    const marks = dates.map(date => ({ date, state: doneDays.has(date) ? "done" : weekly || date < created || !habit.daysOfWeek.includes(weekdayForDate(date)) ? "off" : date < today ? "missed" : "due" }));
-    return { habit, weekly, marks, ...habitStats(habit.daysOfWeek, start, lastDay, created, doneDays, today, weekly ? habit.weeklyTarget : undefined, user.weekStartsOn) };
+    const sessions = new Map(completed.filter(value => value.habitId === habit.id).map(value => [value.date.toISOString().slice(0, 10), value.event?.minimal ?? value.minimal]));
+    const created = ymdInZone(habit.createdAt, user.timezone);
+    const weekly = habit.frequencyMode === "WEEKLY";
+    const marks = dates.map(date => ({ date, state: sessions.has(date) ? sessions.get(date) ? "minimal" : "done" : weekly || date < created || !habit.daysOfWeek.includes(weekdayForDate(date)) ? "off" : date < today ? "missed" : "due" }));
+    return {
+      habit, weekly, marks, historyDay: lastDay >= created ? lastDay : today,
+      full: marks.filter(mark => mark.state === "done").length,
+      minimal: marks.filter(mark => mark.state === "minimal").length,
+      ...habitStats(habit.daysOfWeek, start, lastDay, created, new Set(sessions.keys()), today, weekly ? habit.weeklyTarget : undefined, user.weekStartsOn),
+    };
   });
   const habitDone = rows.reduce((sum, row) => sum + row.done, 0); const habitExpected = rows.reduce((sum, row) => sum + row.expected, 0);
   const moods = new Map(checkIns.map(value => [value.date.toISOString().slice(0, 10), value])); const notes = checkIns.filter(value => value.note);
@@ -52,7 +59,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const longDay = (date: string) => weekdayLabel(weekdayForDate(date), preferences.locale, "long");
   const when = (value: Date) => `${dayLabel.format(dateOnly(dayOf(value)))} · ${displayTime(value, user.timezone, preferences)}`;
   const kinds = ([["HABIT", "Hábitos"], ["TASK", "Tareas"], ["FIXED", "Citas y bloques fijos"]] as const).map(([key, label]) => ({ label, minutes: summary.kinds[key] })).filter(kind => kind.minutes > 0);
-  const empty = !total.planned && !habitExpected && !checkIns.length && !missing;
+  const empty = !total.planned && !habitExpected && !rows.some(row => row.full || row.minimal) && !checkIns.length && !missing;
   const extremes = dayExtremes(summary.days);
   const suggestions: string[] = [];
   if (missing) suggestions.push(t(`${missing} actividades quedaron sin espacio. Reduce la carga o amplía las franjas disponibles antes de volver a planificar.`));
@@ -80,8 +87,11 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
         <span className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted sm:col-start-3 sm:justify-end">{dayClosed > 0 && <span>{day.done}/{dayClosed} · {minutesLabel(day.doneMinutes)}</span>}{dayClosed > 0 && day.upcoming > 0 && <span>{t(`${day.upcoming} bloques por delante`)}</span>}{mood && <span className={`rounded-full px-2 py-0.5 font-medium ${MOODS[mood.mood]?.tone ?? "bg-sunken"}`}>{t(MOODS[mood.mood]?.label ?? mood.mood)}</span>}</span>
       </Link></li>; })}</ul></section>
     {rows.length > 0 && <section className={card}><h2 className="text-2xl">{t("Hábitos")}</h2><p className="mt-1 text-xs text-muted">{t("Cumplimiento según la frecuencia actual. La racha cuenta días previstos o semanas completadas.")}</p>
-      <ul className="mt-4 space-y-4">{rows.map(row => <li key={row.habit.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm"><span className="min-w-0 flex-1 basis-40"><span className="block truncate font-medium">{row.habit.title}</span><span className="text-xs text-muted">{row.done}/{row.expected}{row.weekly ? ` · ${t(`${row.habit.weeklyTarget} veces por semana · días flexibles`)}` : ""} · {row.streak} {row.weekly ? t("semanas") : t("días")} {t(" de racha")}</span></span>
-        <span className="flex gap-1" aria-hidden="true">{row.marks.map(mark => <span key={mark.date} className={`grid size-7 place-items-center rounded-full text-[11px] font-semibold uppercase ${mark.state === "done" ? "bg-accent text-on-accent" : mark.state === "missed" ? "border border-terracotta text-terracotta" : mark.state === "due" ? "border border-line-strong text-muted" : "bg-sunken text-muted/60"}`}>{mark.state === "done" ? "✓" : narrow.format(dateOnly(mark.date))}</span>)}</span></li>)}</ul>
+      <ul className="mt-4 space-y-4">{rows.map(row => <li key={row.habit.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm"><div className="min-w-0 flex-1 basis-40">
+        <Link className="block truncate font-medium text-sage hover:underline" href={`/habits/history?habit=${row.habit.id}&date=${row.historyDay}`}>{row.habit.title}</Link>
+        <p className="text-xs text-muted">{row.done}/{row.expected}{row.weekly ? ` · ${t(`${row.habit.weeklyTarget} veces por semana · días flexibles`)}` : ""} · {row.streak} {row.weekly ? t("semanas") : t("días")} {t(" de racha")}</p>
+        <p className="text-xs text-muted">{t(`Sesiones completas: ${row.full} · mínimas: ${row.minimal}`)}</p>
+        </div><span className="flex gap-1" aria-hidden="true">{row.marks.map(mark => <span key={mark.date} className={`grid size-7 place-items-center rounded-full text-[11px] font-semibold uppercase ${mark.state === "done" ? "bg-accent text-on-accent" : mark.state === "minimal" ? "bg-sage-soft text-sage" : mark.state === "missed" ? "border border-terracotta text-terracotta" : mark.state === "due" ? "border border-line-strong text-muted" : "bg-sunken text-muted/60"}`}>{mark.state === "done" ? "✓" : mark.state === "minimal" ? "½" : narrow.format(dateOnly(mark.date))}</span>)}</span></li>)}</ul>
       <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden="true"><span><span className="mr-1.5 inline-block size-2.5 rounded-full bg-sage" />{t("Hecho")}</span><span><span className="mr-1.5 inline-block size-2.5 rounded-full border border-terracotta" />{t("Sin completar")}</span><span><span className="mr-1.5 inline-block size-2.5 rounded-full border border-line-strong" />{t("Previsto")}</span><span><span className="mr-1.5 inline-block size-2.5 rounded-full bg-sunken" />{t("No tocaba")}</span></p></section>}
     <div className="grid items-start gap-5 md:grid-cols-2">
       <section className={card}><h2 className="text-2xl">{t("En qué se fue el tiempo")}</h2>{kinds.length ? <ul className="mt-4 space-y-3 text-sm">{kinds.map(kind => <li key={kind.label}><span className="flex justify-between gap-3"><span>{t(kind.label)}</span><span className="tabular-nums text-muted">{minutesLabel(kind.minutes)}</span></span><progress aria-label={t(kind.label)} max={total.doneMinutes} value={kind.minutes} className="mt-1 h-2 w-full accent-sage" /></li>)}</ul> : <p className="mt-3 text-sm text-muted">{t("Todavía no hay bloques completados esta semana.")}</p>}</section>

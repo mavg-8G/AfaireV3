@@ -125,6 +125,12 @@ export async function generateDayInTransaction(tx: Prisma.TransactionClient, use
       const task = tasks.find(task => task.id === placement.item.taskId);
       const chunkIndex = task && (task.splittable || placement.chunkIndex) ? (nextIndices.get(task.id) ?? 0) + 1 : null;
       if (task && chunkIndex) nextIndices.set(task.id, chunkIndex);
+      if (placement.item.occurrenceId) {
+        await tx.habitOccurrence.updateMany({
+          where: { id: placement.item.occurrenceId, userId, originalPlannedStartsAt: null },
+          data: { originalPlannedStartsAt: placement.startsAt },
+        });
+      }
       createdEvents.push(await tx.event.create({ data: {
         userId, categoryId: placement.item.categoryId, title: placement.item.title, startsAt: placement.startsAt, endsAt: placement.endsAt, planningDate: date,
         chunkIndex, chunkCount: chunkIndex,

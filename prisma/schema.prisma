@@ -149,6 +149,11 @@ model HabitOccurrence {
   habit   Habit       @relation(fields: [habitId, userId], references: [id, userId], onDelete: NoAction)
   date    DateTime    @db.Date
   status  EventStatus @default(PENDING)
+  originalPlannedStartsAt DateTime? @db.Timestamptz(3)
+  actualStartedAt DateTime? @db.Timestamptz(3)
+  actualMinutes Int?
+  minimal Boolean @default(false)
+  historyUpdatedAt DateTime? @db.Timestamptz(3)
   event   Event?
   @@unique([habitId, date])
   @@unique([id, userId])
