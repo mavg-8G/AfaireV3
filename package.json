@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "npm run db:generate && next build",
     "start": "node scripts/start.mjs",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
@@ -12,9 +12,9 @@
     "test:integration": "tsx --test tests/integration/*.test.ts",
     "test:web": "tsx scripts/verify-web.ts",
     "pwa:icons": "node scripts/generate-icons.mjs",
-    "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate deploy",
-    "db:dev": "prisma migrate dev",
+    "db:generate": "prisma7 generate && prisma contract emit",
+    "db:migrate": "prisma7 migrate deploy",
+    "db:dev": "prisma7 migrate dev",
     "db:local": "tsx scripts/local-db.ts",
     "worker": "tsx scripts/worker.ts",
     "worker:build": "esbuild scripts/worker.ts src/lib/prisma-client.ts --bundle --platform=node --external:@prisma/client --external:@prisma/adapter-pg --external:pg --format=cjs --minify --entry-names=[name] --outdir=dist --out-extension:.js=.cjs",
@@ -29,6 +29,11 @@
     "@fontsource-variable/figtree": "6.0.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@prisma/orm-family-sql": "8.0.1",
+    "@prisma/orm-framework": "8.0.1",
+    "@prisma/orm-postgres": "8.0.1",
+    "@prisma/orm-target-postgres": "8.0.1",
+    "@prisma/orm-toolchain": "8.0.1",
     "bcryptjs": "3.0.3",
     "date-fns": "4.4.0",
     "dotenv": "18.0.10",
@@ -38,11 +43,13 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
+    "temporal-polyfill": "1.0.8",
     "web-push": "4.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/compat": "2.1.1",
+    "@prisma/prisma7": "7.10.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
@@ -55,15 +62,18 @@
     "eslint": "10.17.0",
     "eslint-config-next": "16.5.3",
     "fast-check": "5.0.1",
-    "prisma": "7.10.1",
+    "prisma": "8.0.1",
     "tailwindcss": "^4",
     "tsx": "4.23.16",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
   },
   "overrides": {
+    "@mapbox/node-pre-gyp": {
+      "tar": "8.2.1"
+    },
     "@prisma/config": {
       "effect": "3.22.6"
     },

@@ -12,12 +12,12 @@ const manifest = {
   dependencies: {
     "@prisma/client": original.dependencies["@prisma/client"],
     "@prisma/adapter-pg": original.dependencies["@prisma/adapter-pg"],
+    "@prisma/prisma7": original.devDependencies["@prisma/prisma7"],
     pg: original.dependencies.pg,
     dotenv: original.dependencies.dotenv,
-    prisma: original.devDependencies.prisma,
   },
   scripts: {
-    "db:migrate": "node node_modules/prisma/build/index.js migrate deploy",
+    "db:migrate": "node node_modules/@prisma/prisma7/build/prisma7.js migrate deploy",
     "account:reset": "node dist/admin/reset-password.cjs",
     "push:keys": "node dist/admin/generate-push-keys.cjs",
   },

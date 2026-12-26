@@ -1,5 +1,13 @@
 # Pruebas locales de agenda y avisos
 
+## Migración gradual a Prisma 8
+
+Se compararon dos bases desechables de PostgreSQL 18.7. Una recibió las 18 migraciones existentes de Afaire. Prisma 8 pudo firmar esa base y verificarla en modo tolerante. La otra recibió la migración inicial generada por Prisma 8 a partir de `prisma/schema.prisma`.
+
+La migración inicial omitió 34 restricciones `CHECK`, la exclusión `Event_no_overlap` y los dos índices parciales catalogados en PostgreSQL, incluido el índice que respalda la exclusión. Las migraciones siguen bajo Prisma 7 mientras se trasladan estas reglas. Antes de cambiar el motor de migraciones, comprueba el catálogo de PostgreSQL y las pruebas de integridad tanto en una instalación nueva como en una base actualizada con datos.
+
+La lectura y la escritura de la agenda sin conexión deben devolver la misma marca de versión. Las conexiones de Prisma 7 usan UTC porque su adaptador interpreta los valores `timestamptz` como UTC. La prueba de integración cubre una conexión configurada inicialmente con una zona distinta.
+
 ## Auditoría de accesos · 18 de octubre de 2026
 
 Validación local: 121 pruebas unitarias, 91 de integración y 54 comprobaciones HTTP correctas; tipos, lint, build de producción y builds de worker/administración correctos. Migración `20261019001000_auth_audit` aplicada a la base local del puerto 55439.

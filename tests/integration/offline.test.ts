@@ -3,6 +3,7 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../../src/lib/prisma";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { withUserLock } from "../../src/lib/transaction";
 import { applyOfflineChange, OfflineChangeSchema, type OfflineChange } from "../../src/lib/offline-mutations";
 const now = new Date("2030-04-15T08:00Z"), ids: string[] = [];
@@ -21,6 +22,29 @@ async function fixture() {
   return {user,device,task,event,actor,command,apply};
 }
 after(async()=>{for(const userId of ids){await prisma.event.deleteMany({where:{userId}});await prisma.habitOccurrence.deleteMany({where:{userId}});await prisma.user.delete({where:{id:userId}});}await prisma.$disconnect();});
+test("offline versions retain their UTC timestamp with a non-UTC PostgreSQL connection", async () => {
+  const originalUrl = process.env.DATABASE_URL;
+  assert.ok(originalUrl);
+  const url = new URL(originalUrl);
+  const options = [url.searchParams.get("options"), "-c timezone=Asia/Kathmandu"];
+  url.searchParams.set("options", options.filter(Boolean).join(" "));
+
+  process.env.DATABASE_URL = url.toString();
+  let client;
+  try {
+    client = createPrismaClient();
+  } finally {
+    process.env.DATABASE_URL = originalUrl;
+  }
+
+  try {
+    const expected = "2030-04-15T08:00:00.123Z";
+    const [row] = await client.$queryRaw<{ updatedAt: Date }[]>`SELECT ${expected}::timestamptz AS "updatedAt"`;
+    assert.equal(row.updatedAt.toISOString(), expected);
+  } finally {
+    await client.$disconnect();
+  }
+});
 test("offline retries and concurrent copies apply exactly once and refuse reusing an id",async()=>{
   const f=await fixture(),change=f.command();
   const results=await Promise.all([f.apply(change),f.apply(change)]);
