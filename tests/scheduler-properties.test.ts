@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { scheduleInWindows, type Schedulable, type Busy } from "../src/lib/scheduler";
 const instant = (minute: number) => new Date(Date.UTC(2030,3,15,0,minute));
 const scenario = fc.record({

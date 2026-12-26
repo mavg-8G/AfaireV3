@@ -2,7 +2,7 @@ import "dotenv/config";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { prisma } from "../../src/lib/prisma";
 import { generateDay } from "../../src/lib/planner";
 import { withUserLock } from "../../src/lib/transaction";
