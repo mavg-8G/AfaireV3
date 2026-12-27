@@ -104,7 +104,7 @@ Se guardan únicamente fecha local, franja, zona y momento de observación, dura
 
 Next.js App Router, React 19, TypeScript 7, Tailwind 4 y PostgreSQL. Auth.js/NextAuth 4.24.15 gestiona las sesiones JWT en cookies. Las imágenes usan Node 26 Alpine.
 
-Las rutas de salud y de lectura de la agenda sin conexión usan Prisma 8.0.1. El resto de la aplicación y las migraciones usan Prisma 7.10.1 con `@prisma/adapter-pg`. Ambos clientes comparten `prisma/schema.prisma` y `DATABASE_URL`. `npm run db:generate` genera el cliente de Prisma 7 y el contrato de Prisma 8 en `src/generated`. `npm run db:migrate` aplica el historial SQL con la configuración de `prisma7.config.ts`.
+Las rutas de salud, la lectura de la agenda sin conexión y el registro de auditoría de acceso usan Prisma 8.0.1. El resto de la aplicación y las migraciones usan Prisma 7.10.1 con `@prisma/adapter-pg`. Ambos clientes comparten `prisma/schema.prisma` y `DATABASE_URL`. `npm run db:generate` genera el cliente de Prisma 7 y el contrato de Prisma 8 en `src/generated`. `npm run db:migrate` aplica el historial SQL con la configuración de `prisma7.config.ts`.
 
 TypeScript 7 se instala como `@typescript/native` y proporciona `tsc`. La API de TypeScript 6 se mantiene bajo el alias `typescript` para los plugins de ESLint y Next.js. ESLint 10 usa `@eslint/compat` para los plugins de Next.js que todavía emplean la API anterior.
 

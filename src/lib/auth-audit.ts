@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
-import { prisma } from "./prisma";
+import { prisma8 } from "./prisma8";
 
 type AuditContext = { requestId: string; recorded: boolean; accountRef?: string; clientRef?: string };
 export const authAuditContext = new AsyncLocalStorage<AuditContext>();
@@ -34,7 +34,7 @@ export function makeAuthAuditEvent(input: AuthAuditInput, context = authAuditCon
     errorCode: input.errorCode ? safeAuthErrorCode({ code: input.errorCode }) : null,
   };
 }
-export async function recordAuthAudit(input: AuthAuditInput, persist = (event: ReturnType<typeof makeAuthAuditEvent>) => prisma.authAuditEvent.create({ data: event }) as Promise<unknown>) {
+export async function recordAuthAudit(input: AuthAuditInput, persist = (event: ReturnType<typeof makeAuthAuditEvent>) => prisma8.orm.public.AuthAuditEvent.create(event) as Promise<unknown>) {
   const context = authAuditContext.getStore();
   if (context) context.recorded = true;
   const event = makeAuthAuditEvent(input, context);
