@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHash, randomInt } from "node:crypto";
 import { allowClientAttempt } from "../../src/lib/access";
 import { prisma } from "../../src/lib/prisma";
+import { prisma8 } from "../../src/lib/prisma8";
 
 test("trusted proxy IP limits are persistent, atomic and fail closed", async () => {
   const address = `2001:db8:${randomInt(65536).toString(16)}:${randomInt(65536).toString(16)}::1`;
@@ -23,5 +24,6 @@ test("trusted proxy IP limits are persistent, atomic and fail closed", async () 
     if (previous === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = previous;
     await prisma.accessAttempt.deleteMany({ where: { key } });
     await prisma.$disconnect();
+    await prisma8.close();
   }
 });
