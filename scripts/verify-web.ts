@@ -34,6 +34,22 @@ async function login(email: string, password: string) {
 
 async function main() {
 try {
+  const [health, workerHealth] = await Promise.all([
+    fetch(new URL("/api/health", base)),
+    fetch(new URL("/api/health/worker", base)),
+  ]);
+  const healthBody = await health.json();
+  const workerHealthBody = await workerHealth.json();
+  check("Las rutas de salud consultan PostgreSQL y evitan la caché", () => {
+    assert.equal(health.status, 200);
+    assert.equal(healthBody.status, "ok");
+    assert.ok(workerHealthBody.status === "ok" || workerHealthBody.status === "stale");
+    assert.equal(workerHealth.status, workerHealthBody.status === "ok" ? 200 : 503);
+    assert.equal(workerHealthBody.worker, "daily-planner");
+    for (const response of [health, workerHealth]) {
+      assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+    }
+  });
   const first = await fetch(new URL("/login", base)); const html = await first.text();
   assert.equal(first.status, 200);
   const policy = first.headers.get("content-security-policy") ?? "";
@@ -111,7 +127,7 @@ try {
   const anonymousOfflineWrite = await sendOffline(offlineChange);
   check("Escritura offline requiere sesión", () => assert.equal(anonymousOfflineWrite.status, 401));
   const appliedOffline = await sendOffline(offlineChange, cookieHeader(authA.jar)); const appliedResult = await appliedOffline.json() as { ok: boolean; duplicate: boolean; updatedAt: string };
-  check("Cambio offline autenticado aplicado con versión nueva", () => { assert.equal(appliedOffline.status, 200); assert.equal(appliedResult.ok, true); assert.equal(appliedResult.duplicate, false); assert.match(appliedOffline.headers.get("cache-control") ?? "", /no-store/); assert.notEqual(appliedResult.updatedAt, offlineChange.expectedUpdatedAt); });
+  check("Cambio offline autenticado aplicado con versión nueva", () => { assert.equal(appliedOffline.status, 200, JSON.stringify(appliedResult)); assert.equal(appliedResult.ok, true); assert.equal(appliedResult.duplicate, false); assert.match(appliedOffline.headers.get("cache-control") ?? "", /no-store/); assert.notEqual(appliedResult.updatedAt, offlineChange.expectedUpdatedAt); });
   const repeatedOffline = await sendOffline(offlineChange, cookieHeader(authA.jar));
   check("Reintento HTTP offline es idempotente", () => assert.equal(repeatedOffline.status, 200));
   assert.equal((await repeatedOffline.json()).duplicate, true);

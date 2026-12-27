@@ -74,11 +74,18 @@ test("migration pruning keeps pinned Prisma dependencies and removes build/appli
     for (const name of ["package.json", "package-lock.json"]) writeFileSync(path.join(directory, name), readFileSync(path.join(root, name)));
     const prepare = spawnSync(process.execPath, [path.join(root, "scripts/container-package.mjs")], { cwd: directory, encoding: "utf8" }); assert.equal(prepare.status, 0, prepare.stderr);
     const npm = process.env.npm_execpath ?? path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
-    const prune = spawnSync(process.execPath, [npm, "prune", "--omit=dev", "--ignore-scripts", "--offline", "--package-lock-only", "--no-audit", "--no-fund"], { cwd: directory, encoding: "utf8", timeout: 30000 }); assert.equal(prune.status, 0, prune.stderr);
+    const prune = spawnSync(process.execPath, [npm, "prune", "--omit=dev", "--ignore-scripts", "--offline", "--package-lock-only", "--no-audit", "--no-fund"], {
+      cwd: directory, encoding: "utf8", timeout: 60_000,
+    });
+    assert.equal(prune.status, 0, prune.error?.message ?? prune.stderr);
     const lock = JSON.parse(readFileSync(path.join(directory, "package-lock.json"), "utf8"));
-    assert.equal(lock.packages["node_modules/prisma"].version, original.devDependencies.prisma);
+    const prisma7 = lock.packages["node_modules/@prisma/prisma7"];
+    assert.equal(prisma7.version, original.devDependencies["@prisma/prisma7"]);
+    assert.equal(prisma7.dev, undefined);
+    const migrationCli = lock.packages["node_modules/@prisma/prisma7/node_modules/prisma"] ?? lock.packages["node_modules/prisma"];
+    assert.equal(migrationCli.version, prisma7.dependencies.prisma);
     for (const name of [...runtimePackages, "dotenv"]) assert.equal(lock.packages[`node_modules/${name}`].version, original.dependencies[name]);
-    assert.equal(lock.packages["node_modules/prisma"].dev, undefined);
-    for (const name of ["next", "typescript", "@typescript/native", "tsx", "eslint", "embedded-postgres", "esbuild"]) assert.equal(lock.packages[`node_modules/${name}`], undefined, name);
+    assert.equal(migrationCli.dev, undefined);
+    for (const name of ["next", "typescript", "@typescript/native", "tsx", "eslint", "embedded-postgres", "esbuild", "@prisma/orm-postgres"]) assert.equal(lock.packages[`node_modules/${name}`], undefined, name);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

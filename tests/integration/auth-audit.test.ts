@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import type { CredentialsConfig } from "next-auth/providers/credentials";
 import { authOptions } from "../../src/lib/auth";
 import { prisma } from "../../src/lib/prisma";
+import { prisma8 } from "../../src/lib/prisma8";
 import { auditLoginRequest, authAuditContext, authReference, recordAuthAudit } from "../../src/lib/auth-audit";
 
 const requests: string[] = [], users: string[] = [], keys: string[] = [];
@@ -18,6 +19,7 @@ after(async () => {
   await prisma.accessAttempt.deleteMany({ where: { key: { in: keys } } });
   await prisma.user.deleteMany({ where: { id: { in: users } } });
   await prisma.$disconnect();
+  await prisma8.close();
 });
 const hashKey = (key: string) => { const hash = createHash("sha256").update(key).digest("hex"); keys.push(hash); return hash; };
 async function attempt(email: string, password: string, address?: string) {

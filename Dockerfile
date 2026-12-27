@@ -1,6 +1,6 @@
 FROM node:26-alpine AS base
 WORKDIR /app
-# Prisma Migrate uses OpenSSL; the application uses Prisma 7 with the pg adapter.
+# Prisma 7 Migrate uses OpenSSL. Both ORM versions use the pg driver.
 RUN apk upgrade --no-cache \
     && apk add --no-cache openssl ca-certificates \
         'zlib>=1.3.2-r1' 'musl>=1.2.6-r3' 'musl-utils>=1.2.6-r3'
@@ -42,12 +42,12 @@ ENV NODE_ENV=production
 COPY --from=migrate-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=migrate-deps --chown=node:node /app/package.json ./package.json
 COPY --from=runtime-files --chown=node:node /app/node_modules/@prisma/client ./node_modules/@prisma/client
-COPY --from=builder --chown=node:node /app/prisma.config.ts ./prisma.config.ts
+COPY --from=builder --chown=node:node /app/prisma7.config.ts ./prisma7.config.ts
 COPY --from=builder --chown=node:node /app/prisma ./prisma
 COPY --from=builder --chown=node:node /app/dist/admin ./dist/admin
 COPY --from=builder --chown=node:node /app/dist/prisma-client.cjs ./dist/prisma-client.cjs
 USER node
-CMD ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+CMD ["node", "node_modules/@prisma/prisma7/build/prisma7.js", "migrate", "deploy"]
 
 FROM production-base AS runtime
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0

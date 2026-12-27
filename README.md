@@ -102,15 +102,17 @@ Se guardan únicamente fecha local, franja, zona y momento de observación, dura
 
 ## Stack
 
-Next.js 16.4 App Router, React 19, TypeScript 7, Tailwind 4, PostgreSQL y Prisma 7.10.1 con `@prisma/adapter-pg`. Auth.js/NextAuth 4.24.15 gestiona las sesiones JWT en cookies. El cliente Prisma se genera en `src/generated/prisma`; `prisma.config.ts` configura el esquema, las migraciones y la conexión del CLI. Las imágenes usan Node 26 Alpine.
+Next.js App Router, React 19, TypeScript 7, Tailwind 4 y PostgreSQL. Auth.js/NextAuth 4.24.15 gestiona las sesiones JWT en cookies. Las imágenes usan Node 26 Alpine.
 
-TypeScript 7 se instala como `@typescript/native` y proporciona `tsc`; la API de TypeScript 6 se mantiene bajo el alias `typescript` para los plugins de ESLint y Next.js, según la configuración de coexistencia recomendada por Microsoft. ESLint 10 usa `@eslint/compat` para los plugins de Next.js que todavía emplean la API anterior. Se requiere Node.js 22.13 o posterior.
+Las rutas de salud, la lectura de la agenda sin conexión y el registro de auditoría de acceso usan Prisma 8.0.1. El resto de la aplicación y las migraciones usan Prisma 7.10.1 con `@prisma/adapter-pg`. Ambos clientes comparten `prisma/schema.prisma` y `DATABASE_URL`. `npm run db:generate` genera el cliente de Prisma 7 y el contrato de Prisma 8 en `src/generated`. `npm run db:migrate` aplica el historial SQL con la configuración de `prisma7.config.ts`.
+
+TypeScript 7 se instala como `@typescript/native` y proporciona `tsc`. La API de TypeScript 6 se mantiene bajo el alias `typescript` para los plugins de ESLint y Next.js. ESLint 10 usa `@eslint/compat` para los plugins de Next.js que todavía emplean la API anterior.
 
 Instantes en UTC y PostgreSQL `timestamptz`; fechas del plan en el calendario local. El código rechaza horas inexistentes o ambiguas durante cambios de horario de verano y pide elegir una hora fuera de ese intervalo.
 
 ## Desarrollo local
 
-Requiere Node.js 22.12 o superior; se ha verificado con Node 24. Para instalar:
+Usa Node.js 22.18 o posterior en la serie 22, 24.11 o posterior en la serie 24, o Node.js 26 o posterior. Para instalar:
 
 ```powershell
 npm ci
