@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import * as fc from "fast-check";
 import { prisma } from "../../src/lib/prisma";
+import { prisma8 } from "../../src/lib/prisma8";
 import { generateDay } from "../../src/lib/planner";
 import { withUserLock } from "../../src/lib/transaction";
 import { taskDurationSuggestions, applyTaskDurationSuggestion } from "../../src/lib/duration-suggestions";
@@ -13,7 +14,7 @@ import { runPushNotifications } from "../../src/lib/push";
 const ids: string[] = [];
 const day="2030-04-15",now=new Date(day+"T08:10Z");
 async function account() {const user=await prisma.user.create({data:{email:randomUUID()+"@reliability.test.invalid",name:"Test",passwordHash:"unused",timezone:"UTC",bufferMinutes:0,dayStart:"08:00",dayEnd:"10:00",adaptiveDurations:true}});ids.push(user.id);return user;}
-after(async()=>{for(const userId of ids){await prisma.event.deleteMany({where:{userId}});await prisma.habitOccurrence.deleteMany({where:{userId}});await prisma.user.delete({where:{id:userId}});}await prisma.$disconnect();});
+after(async()=>{for(const userId of ids){await prisma.event.deleteMany({where:{userId}});await prisma.habitOccurrence.deleteMany({where:{userId}});await prisma.user.delete({where:{id:userId}});}await prisma.$disconnect();await prisma8.close();});
 test("session lock excludes a second worker cycle and releases after success and failure",async()=>{
   let entered!:()=>void,release!:()=>void;
   const started=new Promise<void>(resolve=>{entered=resolve;});
