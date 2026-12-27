@@ -1,7 +1,7 @@
 name: Verify and publish Docker images
 on:
   push:
-    branches: [main]
+    branches: [main, upgrade/prisma8-complete]
   pull_request:
     branches: [main]
   workflow_dispatch:

@@ -3,7 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { createDeviceSession, validDeviceSession, revokeOnLogout } from "./device-sessions";
 import { withUserLock } from "./transaction";
-import { prisma } from "./prisma";
+import { prisma8 } from "./prisma8";
 import { LoginFormSchema } from "./definitions";
 import { allowAttempt, allowClientAttempt } from "./access";
 import { isIP } from "node:net";
@@ -34,7 +34,7 @@ export const authOptions: NextAuthOptions = {
         stage = "RATE_LIMIT";
         if (!await allowAttempt(`login:${parsed.data.email}`)) return reject("ACCOUNT_RATE_LIMIT");
         stage = "PASSWORD";
-        const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
+        const user = await prisma8.orm.public.User.where({ email: parsed.data.email }).first();
         const valid = await bcrypt.compare(parsed.data.password, user?.passwordHash ?? "$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW");
         if (!user) return reject("ACCOUNT_NOT_FOUND");
         if (!valid) return reject("PASSWORD_MISMATCH");
